@@ -35,6 +35,7 @@
                     <ComboBox x:Name="ProviderCombo" SelectedIndex="0" SelectionChanged="OnProviderChanged">
                         <ComboBoxItem Content="Anthropic Claude Code" Tag="claude"/>
                         <ComboBoxItem Content="OpenAI Codex CLI" Tag="codex"/>
+                        <ComboBoxItem Content="Amazon Ergo 1.0 (Bedrock)" Tag="ergo"/>
                         <ComboBoxItem Content="Google Gemini CLI" Tag="gemini"/>
                     </ComboBox>
                 </DockPanel>

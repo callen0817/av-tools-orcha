@@ -54,17 +54,30 @@ namespace AV.Orch.RevitAddin
         private async Task RefreshProviderStatusAsync()
         {
             string tag = SelectedProviderTag;
+            string cliName = tag == "ergo" ? "codex" : tag;
             ProviderStatusText.Text = $"Checking {SelectedProviderLabel}...";
 
-            string? exe = await Task.Run(() => FindInPath(tag));
+            string? exe = await Task.Run(() => FindInPath(cliName));
             if (string.IsNullOrWhiteSpace(exe))
             {
-                ProviderStatusText.Text = $"{SelectedProviderLabel} CLI ('{tag}') is not installed. Click 'Install Latest CLI'.";
+                ProviderStatusText.Text = $"{SelectedProviderLabel} CLI ('{cliName}') is not installed. Click 'Install Latest CLI'.";
                 BtnInstallCli.Visibility = Visibility.Visible;
                 return;
             }
 
             string? version = await Task.Run(() => RunQuickOutput(exe!, "--version"));
+            if (tag == "ergo")
+            {
+                bool hasBedrockKey = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("AWS_BEARER_TOKEN_BEDROCK"));
+                string region = Environment.GetEnvironmentVariable("AWS_BEDROCK_REGION")
+                    ?? Environment.GetEnvironmentVariable("AWS_REGION")
+                    ?? "us-east-1";
+                ProviderStatusText.Text = hasBedrockKey
+                    ? $"{SelectedProviderLabel} via Codex {(string.IsNullOrWhiteSpace(version) ? "installed" : version)} ({region}). Ready for chat."
+                    : $"{SelectedProviderLabel} CLI detected, but AWS_BEARER_TOKEN_BEDROCK is not set. Click 'Sign In' for Bedrock API keys.";
+                return;
+            }
+
             ProviderStatusText.Text = $"{SelectedProviderLabel} detected ({(string.IsNullOrWhiteSpace(version) ? "installed" : version)}). Ready for chat.";
         }
 
@@ -74,6 +87,7 @@ namespace AV.Orch.RevitAddin
             (string pkg, string url) = tag switch
             {
                 "codex" => ("@openai/codex", "https://developers.openai.com/"),
+                "ergo" => ("@openai/codex", "https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-amazon-ergo-1-0-coding-tools.html"),
                 "gemini" => ("@google/gemini-cli", "https://geminicli.com/docs/get-started/"),
                 _ => ("@anthropic-ai/claude-code", "https://code.claude.com/docs/en/overview")
             };
@@ -123,6 +137,14 @@ namespace AV.Orch.RevitAddin
         private async void OnSignInClick(object sender, RoutedEventArgs e)
         {
             string tag = SelectedProviderTag;
+            if (tag == "ergo")
+            {
+                const string bedrockConsoleUrl = "https://console.aws.amazon.com/bedrock/home#/api-keys";
+                LaunchShell(bedrockConsoleUrl, string.Empty);
+                AppendTranscript("System", "Opened Amazon Bedrock API keys console. Set AWS_BEARER_TOKEN_BEDROCK and AWS_REGION (e.g., us-east-1) in Windows Environment Variables, then restart Revit.");
+                return;
+            }
+
             string? exe = await Task.Run(() => FindInPath(tag));
             if (string.IsNullOrWhiteSpace(exe))
             {
@@ -161,6 +183,11 @@ namespace AV.Orch.RevitAddin
                 AppendTranscript("System", code == 0
                     ? $"Registered pyRevit MCP server with {SelectedProviderLabel}."
                     : $"MCP registration output: {(string.IsNullOrWhiteSpace(stderr) ? stdout : stderr)}");
+            }
+            else if (tag == "ergo")
+            {
+                OpenAvOrchDesktop();
+                AppendTranscript("System", "Opened AV Orch Desktop to configure the [profiles.amazon-ergo] Bedrock profile and pyRevit MCP server in ~/.codex/config.toml with automatic backup.");
             }
             else
             {
@@ -203,10 +230,11 @@ namespace AV.Orch.RevitAddin
             }
 
             string tag = SelectedProviderTag;
-            string? exe = await Task.Run(() => FindInPath(tag));
+            string cliName = tag == "ergo" ? "codex" : tag;
+            string? exe = await Task.Run(() => FindInPath(cliName));
             if (string.IsNullOrWhiteSpace(exe))
             {
-                AppendTranscript("System", $"'{tag}' CLI is not installed. Click 'Install Latest CLI' above.");
+                AppendTranscript("System", $"'{cliName}' CLI is not installed. Click 'Install Latest CLI' above.");
                 return;
             }
 
@@ -225,6 +253,7 @@ namespace AV.Orch.RevitAddin
                 {
                     "claude" => _hasPriorTurn ? $"-p --continue \"{escaped}\"" : $"-p \"{escaped}\"",
                     "codex" => $"exec \"{escaped}\"",
+                    "ergo" => $"exec --profile amazon-ergo \"{escaped}\"",
                     _ => $"-p \"{escaped}\""
                 };
 

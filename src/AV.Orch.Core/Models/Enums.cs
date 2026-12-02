@@ -4,7 +4,8 @@ public enum ProviderId
 {
     Codex,
     Gemini,
-    ClaudeCode
+    ClaudeCode,
+    AmazonErgo
 }
 
 public enum InstallationStatus

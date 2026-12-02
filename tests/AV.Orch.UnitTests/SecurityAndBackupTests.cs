@@ -9,12 +9,14 @@ namespace AV.Orch.UnitTests;
 public sealed class SecurityAndBackupTests
 {
     [Fact]
-    public void SecretRedactor_RedactsOpenAiAnthropicGoogleKeysAndBearerTokens()
+    public void SecretRedactor_RedactsOpenAiAnthropicGoogleBedrockKeysAndBearerTokens()
     {
         var redactor = new SecretRedactor();
         var raw = "OPENAI_API_KEY=sk-proj-1234567890abcdef1234567890 " +
                   "ANTHROPIC_API_KEY=sk-ant-api03-abcdef1234567890abcdef " +
                   "GEMINI_API_KEY=AIzaSyDummyKeyValue123456789012345 " +
+                  "AWS_BEARER_TOKEN_BEDROCK=ABSKQmVkcm9ja0R1bW15VG9rZW4xMjM0NTY= " +
+                  "StandaloneToken=ABSKStandaloneSecretToken987654321 " +
                   "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig";
 
         var redacted = redactor.Redact(raw);
@@ -22,6 +24,8 @@ public sealed class SecurityAndBackupTests
         Assert.DoesNotContain("sk-proj-", redacted);
         Assert.DoesNotContain("sk-ant-", redacted);
         Assert.DoesNotContain("AIzaSyDummy", redacted);
+        Assert.DoesNotContain("ABSKQmVkcm9ja", redacted);
+        Assert.DoesNotContain("ABSKStandalone", redacted);
         Assert.DoesNotContain("eyJhbGciOiJIUzI1NiJ9", redacted);
     }
 

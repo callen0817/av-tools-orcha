@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using AV.Orch.Core.Models;
 using AV.Orch.Core.Services;
+using AV.Orch.Providers.Bedrock;
+using AV.Orch.Providers.Chat;
 using AV.Orch.Providers.Claude;
 using AV.Orch.Providers.Codex;
 using AV.Orch.Providers.Gemini;
@@ -175,5 +177,85 @@ public sealed class ProviderAdapterTests
         var removeBlocked = await adapter.RemoveMcpRegistrationAsync();
         Assert.False(removeBlocked.Succeeded);
         Assert.Equal("NOT_OWNED_BY_AVORCH", removeBlocked.ErrorCode);
+    }
+
+    [Fact]
+    public async Task AmazonErgoAdapter_CoexistsWithCodex_WritesBedrockProfile_AndChecksBearerTokenAuth()
+    {
+        var fs = new InMemoryFileSystem();
+        var env = new FakeEnvironmentProvider();
+        var proc = new FakeProcessRunner();
+        proc.PathExecutables["codex"] = @"C:\Tools\codex.exe";
+        proc.RunHandler = (_, args) => args.Contains("--version")
+            ? new ProcessExecutionResult(0, "codex-cli 0.143.0", string.Empty)
+            : new ProcessExecutionResult(0, string.Empty, string.Empty);
+
+        var backups = new ConfigurationBackupService(fs, env);
+        var logger = new StructuredAppLogger(fs, env, new SecretRedactor());
+        var probe = new FakeMcpStdioProbe();
+        var ergoAdapter = new AmazonErgoAdapter(proc, fs, env, backups, probe, logger);
+        var codexAdapter = new CodexAdapter(proc, fs, env, backups, probe, logger);
+
+        // Missing AWS_BEARER_TOKEN_BEDROCK => NotAuthenticated
+        var authMissing = await ergoAdapter.CheckAuthenticationAsync();
+        Assert.Equal(AuthenticationStatus.NotAuthenticated, authMissing.Status);
+
+        // With token + region => Authenticated
+        env.EnvVars["AWS_BEARER_TOKEN_BEDROCK"] = "ABSK-test-token";
+        env.EnvVars["AWS_BEDROCK_REGION"] = "us-east-1";
+        env.EnvVars["AWS_BEDROCK_ERGO_MODEL"] = "amazon.ergo-1.0"; // normalized to us.amazon.ergo-1.0
+
+        var authOk = await ergoAdapter.CheckAuthenticationAsync();
+        Assert.Equal(AuthenticationStatus.Authenticated, authOk.Status);
+        Assert.Contains("us.amazon.ergo-1.0", authOk.Message);
+
+        // Pre-existing OpenAI Codex config must be preserved
+        var configPath = ergoAdapter.GetUserConfigPath();
+        fs.WriteAllText(configPath, """
+        model = "gpt-5"
+
+        [mcp_servers.context7]
+        command = "npx"
+        args = ["-y", "@upstash/context7-mcp"]
+        """);
+
+        var installRes = await ergoAdapter.InstallMcpRegistrationAsync(PyRevitPath);
+        Assert.True(installRes.Succeeded, installRes.Message);
+
+        var ergoState = await ergoAdapter.GetRegistrationStateAsync();
+        Assert.Equal(RegistrationStatus.Registered, ergoState.Status);
+        Assert.True(ergoState.OwnedByAvOrch);
+
+        var codexState = await codexAdapter.GetRegistrationStateAsync();
+        Assert.Equal(RegistrationStatus.Registered, codexState.Status);
+
+        var toml = fs.ReadAllText(configPath);
+        Assert.Contains("model = \"gpt-5\"", toml);
+        Assert.Contains("[model_providers.bedrock-runtime]", toml);
+        Assert.Contains("base_url = \"https://bedrock-runtime.us-east-1.amazonaws.com/openai/v1\"", toml);
+        Assert.Contains("wire_api = \"responses\"", toml);
+        Assert.Contains("[profiles.amazon-ergo]", toml);
+        Assert.Contains("model = \"us.amazon.ergo-1.0\"", toml);
+        Assert.Contains("web_search = \"disabled\"", toml);
+        Assert.Contains("[mcp_servers.pyrevit]", toml);
+        Assert.Contains("[mcp_servers.context7]", toml);
+
+        var valRes = await ergoAdapter.ValidateConnectionAsync(PyRevitPath);
+        Assert.True(valRes.Succeeded, valRes.Message);
+
+        // Removing Amazon Ergo removes only Bedrock profile/provider while keeping OpenAI Codex MCP intact
+        var removeRes = await ergoAdapter.RemoveMcpRegistrationAsync();
+        Assert.True(removeRes.Succeeded);
+        var afterRemove = fs.ReadAllText(configPath);
+        Assert.DoesNotContain("[profiles.amazon-ergo]", afterRemove);
+        Assert.DoesNotContain("[model_providers.bedrock-runtime]", afterRemove);
+        Assert.Contains("[mcp_servers.pyrevit]", afterRemove);
+        Assert.Equal(RegistrationStatus.NotRegistered, (await ergoAdapter.GetRegistrationStateAsync()).Status);
+        Assert.Equal(RegistrationStatus.Registered, (await codexAdapter.GetRegistrationStateAsync()).Status);
+
+        // Verify ProviderChatService builds --profile amazon-ergo command
+        var (exe, cmdArgs) = ProviderChatService.BuildNonInteractiveCommand(ProviderId.AmazonErgo, "Count doors");
+        Assert.Equal("codex", exe);
+        Assert.Equal(new[] { "exec", "--profile", "amazon-ergo", "Count doors" }, cmdArgs);
     }
 }

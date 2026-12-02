@@ -32,6 +32,7 @@ public sealed class ProviderChatService
                 ? ("claude", new[] { "-p", "--continue", prompt })
                 : ("claude", new[] { "-p", prompt }),
             ProviderId.Codex => ("codex", new[] { "exec", prompt }),
+            ProviderId.AmazonErgo => ("codex", new[] { "exec", "--profile", "amazon-ergo", prompt }),
             ProviderId.Gemini => ("gemini", new[] { "-p", prompt }),
             _ => throw new ArgumentOutOfRangeException(nameof(provider), provider, "Unsupported provider.")
         };

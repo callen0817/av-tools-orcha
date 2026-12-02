@@ -303,6 +303,7 @@ public sealed class MainViewModel : ObservableObject
         var descriptorId = providerId switch
         {
             ProviderId.Codex => "codex",
+            ProviderId.AmazonErgo => "codex",
             ProviderId.Gemini => "gemini",
             ProviderId.ClaudeCode => "claude",
             _ => string.Empty

@@ -2,6 +2,7 @@ using AV.Orch.Core.Abstractions;
 using AV.Orch.Core.Services;
 using AV.Orch.Desktop.ViewModels;
 using AV.Orch.Installation;
+using AV.Orch.Providers.Bedrock;
 using AV.Orch.Providers.Claude;
 using AV.Orch.Providers.Codex;
 using AV.Orch.Providers.Gemini;
@@ -39,7 +40,8 @@ public static class DesktopServiceFactory
         {
             new CodexAdapter(processRunner, fileSystem, environment, backupService, mcpProbe, logger),
             new GeminiAdapter(processRunner, fileSystem, environment, backupService, mcpProbe, logger),
-            new ClaudeCodeAdapter(processRunner, fileSystem, environment, backupService, mcpProbe, logger)
+            new ClaudeCodeAdapter(processRunner, fileSystem, environment, backupService, mcpProbe, logger),
+            new AmazonErgoAdapter(processRunner, fileSystem, environment, backupService, mcpProbe, logger)
         };
 
         IDependencyDiscoveryService dependencyDiscovery = new DependencyDiscoveryService(revitDiscovery, pyRevitService, adapters);
