@@ -456,7 +456,7 @@ public sealed class MainViewModel : ObservableObject
     private async Task CleanAllRegistrationsAsync()
     {
         var confirm = MessageBox.Show(
-            "Remove all AV Orch-owned pyRevit MCP registrations across Codex, Gemini, and Claude Code?\n\n" +
+            "Remove all AV Orch-owned pyRevit MCP registrations across Codex, Amazon Ergo (Bedrock), Gemini, and Claude Code?\n\n" +
             "Your other MCP servers, provider logins, Revit, pyRevit, and project files will NOT be touched.",
             "Clean AV Orch Registrations",
             MessageBoxButton.YesNo,

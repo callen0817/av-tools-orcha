@@ -77,7 +77,7 @@
                             </Style>
                         </StackPanel.Style>
                         <TextBlock Text="Home" Style="{StaticResource PageTitleStyle}"/>
-                        <TextBlock Text="Connect OpenAI Codex, Google Gemini CLI, and Anthropic Claude Code to your active Autodesk Revit session via local MCP." Style="{StaticResource BodyTextStyle}" Margin="0,0,0,16"/>
+                        <TextBlock Text="Connect OpenAI Codex, Amazon Ergo 1.0 (Bedrock), Google Gemini CLI, and Anthropic Claude Code to your active Autodesk Revit session via local MCP." Style="{StaticResource BodyTextStyle}" Margin="0,0,0,16"/>
 
                         <Border Style="{StaticResource CardStyle}">
                             <Grid>
